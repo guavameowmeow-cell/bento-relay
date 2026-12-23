@@ -195,6 +195,7 @@ main{display:grid;gap:26px;padding-block:22px}
       <p id="aText"></p>
       <button id="bAlert">開啟提醒</button>
       <button id="bTest" hidden>10 秒後傳一則測試通知</button>
+      <label class="ck" id="lWatch" hidden><input type="checkbox" id="iWatch">微波爐停了 10 秒沒人處理、後面還有人等，也通知我</label>
       <p id="aLimit"></p>
     </section>
     <p class="foot"><span id="ftext"></span> <button class="quiet" id="bMode" hidden></button></p>
@@ -648,7 +649,7 @@ async function subscribe(){
   if(sub&&!same){await sub.unsubscribe();sub=null}
   sub??=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))});
   const j=sub.toJSON();await rpc('bento_push_save',{p_token:token(),p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});
-  bg='on';
+  bg='on';if(ls.get('watch',false))rpc('bento_watch',{p_token:token(),p_on:true}).catch(()=>{});
  }catch(e){console.error('[推播]',e);bg='setup'}
  alertUI();wake();
 }
@@ -664,7 +665,7 @@ const BG={
  off:['輪到你時，用手機通知、網頁提示和音效提醒你。','開啟時請選擇「允許」通知。']};
 function alertUI(){
  [$('aText').textContent,$('aLimit').textContent]=BG[bg];$('aLimit').hidden=!BG[bg][1];
- $('bAlert').textContent=ls.get('alert',false)?'關閉提醒':'開啟提醒';$('bAlert').disabled=bg==='busy';$('bTest').hidden=bg!=='on';
+ $('bAlert').textContent=ls.get('alert',false)?'關閉提醒':'開啟提醒';$('bAlert').disabled=bg==='busy';$('bTest').hidden=$('lWatch').hidden=bg!=='on';$('iWatch').checked=ls.get('watch',false);
  const h=S.mode==='online'&&(INAPP?BG.inapp[1]:IOS&&!HOME?'iPhone 想在鎖定螢幕時收到通知，請先用 Safari「加入主畫面」，再從主畫面打開報到。':'');
  $('jHint').hidden=!h;$('jHint').textContent=h||'';
 }
@@ -672,6 +673,9 @@ async function enableAlert(){audio();ls.set('alert',true);try{if('Notification' 
 async function disableAlert(){ls.set('alert',false);bg='off';alertUI();wake();
  try{const s=await swReg?.pushManager?.getSubscription();await s?.unsubscribe();if(S.mode==='online')await rpc('bento_push_off',{p_token:token()})}catch{}}
 $('bAlert').onclick=()=>ls.get('alert',false)?disableAlert():enableAlert();
+$('iWatch').onchange=async()=>{const on=$('iWatch').checked;$('iWatch').disabled=true;
+ try{await rpc('bento_watch',{p_token:token(),p_on:on});ls.set('watch',on);toast(on?'已開啟：微波爐停下來沒人處理時會通知你':'已關閉閒置提醒')}
+ catch(e){$('iWatch').checked=!on;toast(ERR[e.code==='network'?'network':e.code]||ERR.network)}finally{$('iWatch').disabled=false}};
 $('bTest').onclick=async()=>{$('bTest').disabled=true;try{await rpc('bento_push_test',{p_token:token()});await callPush({test:true});toast('請現在鎖定螢幕，約 10 秒後會收到通知')}catch(e){toast(ERR[e.code]||'測試通知送不出去，請稍後再試')}setTimeout(()=>$('bTest').disabled=false,12000)};
 addEventListener('pointerdown',()=>{if(ls.get('alert',false))audio()},{once:true});
 
