@@ -270,7 +270,7 @@ const CONFIG = {
 {
 'use strict';
 const LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
-const MINUTES=[3,5], GRACE=60;                  // 可選分鐘、寬限秒數；修改時 schema.sql 也要同步
+const MINUTES=[3,5], IDLE=60;                  // 可選分鐘；微波爐空著時，第一位幾秒沒動靜可標記找不到便當。修改時 schema.sql 也要同步
 const mins=e=>e.minutes||3;
 const KINDS=['超商餐盒','碗','便當盒'];
 const kind=e=>({'超商':'超商餐盒','自製':'便當盒'})[e.source]||e.source;   // 舊資料沿用
@@ -313,7 +313,7 @@ const cleanName=s=>s.normalize('NFKC').replace(/[\u0000-\u001f\u007f\u200b-\u200
 const ERR={
  name_required:'請輸入名字。',name_too_long:'名字最多 12 個字。',duplicate_name:'這個名字已經在隊伍裡了，請換個名字或加上姓氏。',
  bad_option:'選項不正確，請重新整理網頁後再試。',queue_full:'今天的隊伍已滿，請稍後再試。',not_found:'找不到這筆排隊紀錄。',
- not_owner:'只有本人的手機可以操作；超時 1 分鐘後，現場同仁可以代為處理。',cooking_cannot_cancel:'便當已經開始微波，不能取消。',not_waiting:'這筆排隊已經不在等待中。',
+ not_owner:'只有本人的手機可以操作，或是等第一位超過 1 分鐘沒動靜。',cooking_cannot_cancel:'便當已經開始微波，不能取消。',not_waiting:'這筆排隊已經不在等待中。',
  already_done:'這一棒已經有人完成了，畫面已更新。',queue_changed:'隊伍剛剛有變動，請確認最新的下一位再操作。',microwave_busy:'微波爐正在使用中。',
  bad_push:'背景通知設定失敗，請關閉提醒後再開啟一次。',need_login:'請先輸入通行碼。',wrong_code:'通行碼不正確，請再確認一次。',too_many:'輸入錯誤次數太多，請 10 分鐘後再試。',no_code:'管理者還沒有設定通行碼，請通知管理者。',helper_required:'請填寫代為處理的人是誰。',storage:'這個瀏覽器不允許儲存資料，請關閉無痕模式再試。',network:'連不上伺服器，請確認網路後再試一次。'};
 class Oops extends Error{constructor(c){super(c);this.code=c}}
@@ -438,7 +438,7 @@ function tick(){
  if(tick.s!==now5){tick.s=now5;steamy();buttons();etas();dock();if(c&&l<=0)timeUp(c)}
 }
 const idleSince=()=>Math.max(waiting()[0]?.joined||0,...S.entries.filter(e=>e.status==='done').map(e=>e.finished||0));
-const late=()=>{const c=cur();return c?left(c)<=-GRACE:!!waiting()[0]&&now()-idleSince()>=GRACE*1000};
+const late=()=>{const c=cur();return c?left(c)<=0:!!waiting()[0]&&now()-idleSince()>=IDLE*1000};
 let actKey='';
 function buttons(){
  const c=cur(),h=waiting()[0],l=c?left(c):0,B=[];let tip='';
@@ -446,12 +446,12 @@ function buttons(){
  else if(c){
   const m=isMine(c);
   if(m)B.push(['relay',h?'完成接力':'取餐完成','go big']);
-  if(late())B.push(['proxy',`${c.name}沒出現？代為處理`,m?'':'go']);
-  tip=l>0?(m?(h?`好了之後，請順手幫 ${tag(h)} 放入便當。`:'後面沒有人了，取走便當後按「取餐完成」。'):(h?`完成後由 ${c.name} 幫 ${tag(h)} 接力。`:'這是最後一位。'))
-   :`時間到了，等 ${c.name} 取餐${h?`並幫 ${tag(h)} 接力`:''}。系統不會自動換下一位。`;
+  if(!m||S.mode==='local')B.push(['proxy',`幫 ${c.name} ${l>0?'提早':''}取餐${h?'並接力':''}`,m||l>0?'':'go big']);
+  tip=l>0?(m?(h?`好了之後，請順手幫 ${tag(h)} 放入便當。`:'後面沒有人了，取走便當後按「取餐完成」。'):(h?`完成後由 ${c.name} 幫 ${tag(h)} 接力。提早熱好的話，旁邊的人也可以先幫忙。`:'這是最後一位。'))
+   :`時間到了，${m?'請':`等 ${c.name} `}取餐${h?`並幫 ${tag(h)} 接力`:''}${m?'':'，在旁邊的人也可以幫忙'}。`;
  }else if(h){
   const m=isMine(h);
-  if(m||late())B.push(['start',m?'便當已放入，開始微波':'代為開始微波','go big']);
+  B.push(['start',m?'便當已放入，開始微波':`幫 ${h.name} 開始微波`,'go big']);
   if(late())B.push(['absent',`找不到 ${h.name} 的便當`,'']);
   tip=`請 ${tag(h)} 放入便當、設定 ${mins(h)} 分鐘並啟動。`;
  }else tip='第一棒放入自己的便當，之後就由前一位幫忙接力。';
@@ -527,10 +527,10 @@ const helperBox=()=>`<label class="f">你是誰？（會記錄在完成區）<in
 async function relay(proxy){
  const c=cur(),h=waiting()[0];if(!c)return;const l=left(c);
  const [r,helper]=await ask({watch:true,
-  title:proxy?`代替 ${c.name} 處理`:h?`幫 ${h.name} 接力`:'取餐完成？',
+  title:proxy?`幫 ${c.name} 取餐`:h?`幫 ${h.name} 接力`:'取餐完成？',
   html:(h?`<div class="two"><div>${bento(c)}取出 ${esc(tag(c))}</div><span aria-hidden="true">→</span><div>${bento(h)}放入 ${esc(tag(h))}<br>${esc(meal(h).replace(/・\d+ 分鐘$/,''))}</div></div><p class="setm">這次請設定 <b>${mins(h)}</b> 分鐘</p>`:`<div class="pic">${bento(c)}</div>`)
-   +(!proxy&&l>30?`<p class="warn">倒數還有 ${mmss(l)}，確定已經微波好了嗎？</p>`:'')
-   +(proxy?`<label class="ck"><input type="checkbox">我在微波爐旁，已把 ${esc(c.name)} 的便當拿出來放好</label>${h?`<label class="ck"><input type="checkbox">已放入 ${esc(h.name)} 的便當，設定 <b>${mins(h)} 分鐘</b>並啟動</label>`:''}${helperBox()}`
+   +(l>(proxy?0:30)?`<p class="warn">倒數還有 ${mmss(l)}，請先確認便當已經熱了。</p>`:'')
+   +(proxy?`<label class="ck"><input type="checkbox"><span>我在微波爐旁，已把 ${esc(c.name)} 的便當拿出來放好</span></label>${h?`<label class="ck"><input type="checkbox"><span>已放入 ${esc(h.name)} 的便當，設定 <b>${mins(h)} 分鐘</b>並啟動</span></label>`:''}${helperBox()}`
     :h?`<ol class="steps"><li>取出自己的便當</li><li>放入 ${esc(h.name)} 的便當</li><li>設定 <b>${mins(h)} 分鐘</b>，按下啟動</li></ol>`:'<p>請確認已經把便當拿出微波爐。</p>'),
   ok:h?(proxy?'都做好了，代為接力':'都做好了，完成接力'):'取餐完成',alt:h?`找不到 ${h.name} 的便當`:''});
  if(r==='alt'){if(await absent()&&cur()?.id===c.id)relay(proxy);return}
@@ -538,7 +538,7 @@ async function relay(proxy){
 }
 async function absent(){
  const h=waiting()[0],c=cur();if(!h)return false;const last=h.defers>0||waiting().length<2;
- const [r]=await ask({watch:true,title:`找不到 ${h.name} 的便當`,html:`<div class="pic">${bento(h)}</div><p>${last?(h.defers?'他已經順延過一次，這次會移出隊伍。需要時可以重新報到。':'後面沒有其他人，會先將他移出隊伍。需要時可以重新報到。'):'會把他移到隊伍最後，號碼不變，讓後面的人先微波。'}</p><label class="ck"><input type="checkbox">我在微波爐旁，確認沒有這份便當</label>`,ok:last?'移出隊伍':'移到隊尾'});
+ const [r]=await ask({watch:true,title:`找不到 ${h.name} 的便當`,html:`<div class="pic">${bento(h)}</div><p>${last?(h.defers?'他已經順延過一次，這次會移出隊伍。需要時可以重新報到。':'後面沒有其他人，會先將他移出隊伍。需要時可以重新報到。'):'會把他移到隊伍最後，號碼不變，讓後面的人先微波。'}</p><label class="ck"><input type="checkbox"><span>我在微波爐旁，確認沒有這份便當</span></label>`,ok:last?'移出隊伍':'移到隊尾'});
  return r==='ok'&&act(()=>api().defer(h.id,c?.id??null));
 }
 async function start(){
@@ -606,6 +606,7 @@ function events(){
    const sim=S.mode==='local';
    setTimeout(()=>{if(S.entries.find(x=>x.id===e.id)?.status==='cooking')note(`${sim?`<p class="warn">模擬 ${esc(tag(e))} 的手機畫面</p>`:''}<h2 style="margin:0">🍱 輪到你了！</h2><div class="pic">${bento(e)}</div><p style="font-size:18px">你的便當已經開始微波。<br>請前往微波爐取餐，並準備幫下一位接力。</p>`,'我出發了')},sim&&!calm()?2300:0)}
   if(e.defers&&e.status==='waiting'&&tell(e.id+':d'+e.defers)&&S.mode==='online'){push('找不到你的便當','已移到隊伍最後，請把便當放到微波爐旁。',e.id);note(`<h2 style="margin:0">找不到你的便當</h2><p>現場同仁沒看到 ${esc(tag(e))} 的便當，所以先移到隊伍最後。請把便當放到微波爐旁。</p>`,'知道了')}
+  if(e.status==='done'&&e.helper&&now()-e.finished<600000&&tell(e.id+':h')&&S.mode==='online'){push('🍱 便當好了，已幫你取出',`${e.helper} 已把你的便當拿出微波爐，請來取餐。`,e.id);note(`<h2 style="margin:0">便當好了，已幫你取出</h2><div class="pic">${bento(e)}</div><p style="font-size:18px">${esc(e.helper)} 已把你的便當拿出微波爐，請來取餐。</p>`,'知道了')}
   if(e.status==='skipped'&&tell(e.id+':s')&&S.mode==='online'){push('你的排隊已被跳過','現場找不到便當，需要時請重新報到。',e.id);note(`<h2 style="margin:0">你的排隊已被跳過</h2><p>現場同仁找不到 ${esc(tag(e))} 的便當。需要時請重新報到。</p>`,'知道了')}
  }
 }
@@ -677,7 +678,7 @@ async function cast(n){await act(async()=>{for(let i=0;i<n;i++){const live=S.mod
  await Local.join({id:uuid(),name:p[0],source:p[1],minutes:p[2]||3})}})}
 $('bAdd4').onclick=()=>cast(4);$('bAdd1').onclick=()=>cast(1);
 const shift=s=>cur()?act(()=>Local.run(r=>{const c=r.find(e=>e.status==='cooking');c.started=Date.now()-(mins(c)*60-s)*1000})):toast('先開始微波，才有倒數可以快轉');
-$('bFast').onclick=()=>shift(5);$('bLate').onclick=()=>shift(-GRACE);
+$('bFast').onclick=()=>shift(5);$('bLate').onclick=()=>shift(-1);
 $('bClear').onclick=async()=>{const [r]=await ask({title:'清空測試資料？',html:'<p>隊伍和完成區都會清除，從 1 號重新開始。</p>',ok:'清空'});if(r==='ok'){ls.set('local.v1',[]);ls.set('told.local',[]);await refresh()}};
 
 /* ───────────── 啟動 ───────────── */
