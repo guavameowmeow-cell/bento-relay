@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>叮！換你了</title>
+<meta name="claude:search" content="「叮！換你了」是公司午餐用的微波爐接力排隊小工具（microwave relay queue）。同仁輸入名字、點選餐具圖片（超商餐盒、碗、便當盒）排隊，上一位取餐時順手幫下一位微波，按下完成接力後，便當會滑出、滑入微波爐並依每人選的 3 或 5 分鐘重新倒數。暖黃色廚房場景、可愛微波爐動畫，附單機測試模式。">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#ffc94f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<style>
+/* 色票：牆面黃、奶油底、橘色動作、深咖啡字 */
+:root{color-scheme:light;--wall:#ffc94f;--wall2:#ffbd33;--cream:#fff6e4;--card:#fffdf8;--line:#f0dcb8;--ink:#43240f;--soft:#7d5636;--go:#ff9636;--go2:#e0731a;--hot:#d9480f;--ok:#3f7d3a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.55 Huninn,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;overflow-x:clip;padding-bottom:96px}
+h1,h2,h3,p{margin:0;font-weight:400}h2{font-size:22px;line-height:1.25}
+button,input,select{font:inherit;color:inherit}
+button{min-height:46px;padding:8px 18px;border:0;border-radius:16px;cursor:pointer;background:#ffe6ba;color:var(--ink);touch-action:manipulation}
+button:active{transform:translateY(2px)}button:disabled{opacity:.5;cursor:default}
+button.go{background:var(--go);box-shadow:0 4px 0 var(--go2)}button.go:active{box-shadow:0 1px 0 var(--go2)}
+button.quiet{background:none;text-decoration:underline;text-underline-offset:4px;padding-inline:8px;color:var(--soft)}
+:focus-visible{outline:3px solid #a3410a;outline-offset:2px}
+.wrap{max-width:1080px;margin:auto;padding-inline:16px}
+.big{font-size:19px;min-height:54px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--wall)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-block:10px 0}
+h1{font-size:24px;line-height:1.2}
+h1+span{margin-left:auto}.sub{font-size:15px;padding-bottom:6px;width:100%}
+#chip{flex:none;font-size:14px;padding:4px 12px;border-radius:99px;background:var(--card)}
+#chip[data-s=bad]{background:#8f2a0a;color:#fff}
+.hero{display:grid;gap:0}
+.scene{position:relative;overflow:hidden;background:var(--wall)}
+.scene::before{content:"";position:absolute;inset:0 0 34px;background:linear-gradient(#fff3 2px,#0000 2px) 0 0/100% 44px,linear-gradient(90deg,#fff3 2px,#0000 2px) 0 0/66px 100%}
+.scene::after{content:"";position:absolute;inset:auto 0 0;height:36px;background:#e98a3a;border-top:6px solid #f7a95a}
+.stage{position:relative;z-index:1;width:min(92%,470px);margin:6px auto 0;padding-bottom:12px}
+.oven{position:relative;aspect-ratio:400/250;perspective:900px}
+.oven>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#cav{opacity:0;transition:opacity .5s}
+.on #cav{opacity:1;animation:glow 2.4s ease-in-out infinite}
+@keyframes glow{50%{opacity:.72}}
+#waves path{opacity:0}
+.on #waves path{animation:rise 2.4s ease-in-out infinite}
+.on #waves path:nth-child(2){animation-delay:.8s}.on #waves path:nth-child(3){animation-delay:1.6s}
+@keyframes rise{0%{opacity:0;transform:translateY(14px)}45%{opacity:.75}100%{opacity:0;transform:translateY(-16px)}}
+.slot{position:absolute;left:18.5%;top:30.5%;width:41%;z-index:2}
+.slot svg{display:block;width:100%;overflow:visible}
+.on .slot svg{animation:turn 5s ease-in-out infinite}
+@keyframes turn{0%,100%{transform:translateX(-2.5%) scaleX(.97)}50%{transform:translateX(2.5%) scaleX(1)}}
+.door{position:absolute;left:5.5%;top:10.5%;width:67.5%;height:71%;z-index:3;transform-origin:0 50%}
+.door svg{display:block;width:100%;height:100%;overflow:visible}
+.open .door{z-index:1}
+.steam{position:absolute;left:31%;top:14%;width:16%;z-index:4;opacity:0;pointer-events:none}
+.ready .steam{opacity:1}.steam path{animation:rise 2.6s ease-in-out infinite;fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round}
+.steam path:nth-child(2){animation-delay:.9s}.steam path:nth-child(3){animation-delay:1.7s}
+.ready #led{animation:blink 1s steps(2,jump-none) infinite}
+@keyframes blink{50%{opacity:.25}}
+.prop{position:absolute;bottom:22px;z-index:1;width:84px;display:none}
+@media(min-width:680px){.prop{display:block}.p1{left:3%}.p2{right:3%;width:64px}}
+.now{background:var(--card);padding:14px 16px 16px;display:grid;gap:12px}
+.now dl{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:end}
+.now dt{font-size:14px;color:var(--soft)}.now dd{margin:0}
+.now .who{font-size:28px;line-height:1.2;overflow-wrap:anywhere}
+.now .meal{font-size:18px;display:flex;align-items:center;gap:8px}
+.now .clock{text-align:right}
+#time{font-size:44px;line-height:1;display:inline-flex;color:var(--hot)}#time i{font-style:normal;width:.6em;text-align:center}#time i.c{width:.32em}
+#tip{font-size:15px;color:var(--soft)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}.acts .go{flex:1 1 190px}
+@media(min-width:900px){.hero{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);max-width:1080px;margin:auto;padding:0 16px}.now{border-radius:26px;margin:10px 0 24px;padding:24px;align-content:center}.top{border-bottom:36px solid #e98a3a;box-shadow:none}.scene::after,.scene::before{display:none}.stage{padding-bottom:0;margin-bottom:-14px;align-self:end}.scene{overflow:visible;display:grid}}
+</style>
+<header class="top">
+  <div class="wrap bar"><h1>叮！換你了</h1><span id="chip" role="status">準備中</span></div>
+  <p class="wrap sub">順手幫下一位按微波，午餐不用站著等。</p>
+  <div class="hero">
+    <div class="scene">
+      <svg class="prop p1" viewBox="0 0 84 120" aria-hidden="true"><path d="M42 74C38 40 18 34 8 40c2 18 18 30 34 34ZM42 74c0-40 18-58 32-56 2 24-12 48-32 56ZM42 74C34 48 34 22 42 8c10 16 10 44 0 66Z" fill="#5d9a55"/><path d="M42 74c0-40 18-58 32-56-6 22-16 42-32 56Z" fill="#477f42"/><path d="M18 72h48l-6 44a4 4 0 0 1-4 3H28a4 4 0 0 1-4-3Z" fill="#fff6e4"/><path d="M46 72h20l-6 44a4 4 0 0 1-4 3h-8Z" fill="#ecd7b4"/><rect x="14" y="68" width="56" height="11" rx="5" fill="#f26b3a"/></svg>
+      <svg class="prop p2" viewBox="0 0 70 70" aria-hidden="true"><path d="M48 26h8a10 10 0 0 1 0 22h-8" fill="none" stroke="#f26b3a" stroke-width="7"/><path d="M8 18h42v36a14 14 0 0 1-14 14H22A14 14 0 0 1 8 54Z" fill="#f98a55"/><path d="M36 18h14v36a14 14 0 0 1-14 14Z" fill="#e0693a"/><ellipse cx="29" cy="18" rx="21" ry="5" fill="#7a4524"/></svg>
+      <div class="stage" id="stage">
+        <div class="oven" role="img" aria-label="微波爐畫面" id="oven">
+          <svg viewBox="0 0 400 250" aria-hidden="true">
+            <defs>
+              <radialGradient id="gHot" cx=".5" cy=".55" r=".7"><stop offset="0" stop-color="#ffe08a"/><stop offset=".55" stop-color="#ffad42"/><stop offset="1" stop-color="#e0701c"/></radialGradient>
+              <linearGradient id="gBody" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#f6e2c0"/></linearGradient>
+            </defs>
+            <ellipse cx="200" cy="241" rx="190" ry="9" fill="#7a3c0c" opacity=".35"/>
+            <rect x="42" y="224" width="42" height="16" rx="6" fill="#5d3418"/><rect x="316" y="224" width="42" height="16" rx="6" fill="#5d3418"/>
+            <rect x="8" y="10" width="384" height="220" rx="30" fill="#dfbf8f"/>
+            <rect x="8" y="8" width="384" height="214" rx="30" fill="url(#gBody)"/>
+            <path d="M38 14H362" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+            <rect x="22" y="26" width="270" height="178" rx="22" fill="#c9591b"/>
+            <rect x="36" y="38" width="242" height="154" rx="14" fill="#4b3227"/>
+            <path d="M36 158 66 136H248L278 158V178a14 14 0 0 1-14 14H50a14 14 0 0 1-14-14Z" fill="#6b4a38"/>
+            <path d="M66 136V38M248 136V38M66 136H248" stroke="#33211a" stroke-width="2" opacity=".5"/>
+            <rect id="cav" x="36" y="38" width="242" height="154" rx="14" fill="url(#gHot)"/>
+            <ellipse cx="157" cy="168" rx="98" ry="17" fill="#fff" opacity=".28"/><ellipse cx="157" cy="166" rx="86" ry="13" fill="#fff" opacity=".25"/>
+            <g id="waves" fill="none" stroke="#fff6cf" stroke-width="5" stroke-linecap="round"><path d="M104 82q8-9 0-18t0-18"/><path d="M157 78q8-9 0-18t0-18"/><path d="M210 82q8-9 0-18t0-18"/></g>
+            <rect x="303" y="36" width="76" height="40" rx="9" fill="#33211a"/><g id="led" transform="translate(311 44.500) scale(.89)"></g>
+            <circle cx="341" cy="112" r="24" fill="#e9cd9e"/><circle cx="341" cy="109" r="23" fill="#fffaf0"/><g id="knob"><rect x="338" y="89" width="6" height="18" rx="3" fill="#f26b1d"/></g>
+            <rect x="308" y="150" width="30" height="16" rx="8" fill="#ecd3a8"/><rect x="345" y="150" width="30" height="16" rx="8" fill="#ecd3a8"/>
+            <rect x="308" y="179" width="67" height="24" rx="12" fill="#d15f14"/><rect x="308" y="176" width="67" height="24" rx="12" fill="#ff9636"/><path d="m337 182 11 6-11 6Z" fill="#43240f"/>
+          </svg>
+          <div class="slot" id="slot"></div>
+          <div class="door" id="door"><svg viewBox="0 0 270 178" preserveAspectRatio="none" aria-hidden="true">
+            <path fill-rule="evenodd" d="M22 0H248a22 22 0 0 1 22 22V156a22 22 0 0 1-22 22H22A22 22 0 0 1 0 156V22A22 22 0 0 1 22 0ZM32 18A12 12 0 0 0 20 30V148a12 12 0 0 0 12 12H222a12 12 0 0 0 12-12V30a12 12 0 0 0-12-12Z" fill="#ff9d42"/>
+            <path d="M22 3H248" stroke="#ffc88c" stroke-width="5" stroke-linecap="round"/>
+            <rect x="20" y="18" width="214" height="142" rx="12" fill="#fff" opacity=".1"/>
+            <path d="M42 18H92L46 160H32a12 12 0 0 1-12-12V86ZM106 18h16L76 160H60Z" fill="#fff" opacity=".2"/>
+            <rect x="245" y="40" width="12" height="98" rx="6" fill="#c9591b"/><rect x="243" y="38" width="12" height="98" rx="6" fill="#fff6e4"/></svg></div>
+          <svg class="steam" viewBox="0 0 70 60" aria-hidden="true" style="inset:auto;left:31%;top:12%;width:18%;height:auto"><path d="M14 50q9-10 0-20t0-20"/><path d="M35 46q9-10 0-20t0-20"/><path d="M56 50q9-10 0-20t0-20"/></svg>
+        </div>
+      </div>
+    </div>
+    <section class="now" aria-label="目前微波">
+      <dl>
+        <div><dt id="lb">目前微波</dt><dd class="who" id="who">微波爐空著</dd></div>
+        <div class="clock"><dt id="lt">剩餘時間</dt><dd id="time" role="timer"></dd></div>
+        <div style="grid-column:1/-1"><dd class="meal" id="meal"></dd></div>
+      </dl>
+      <p id="tip"></p>
+      <div class="acts" id="acts"></div>
+    </section>
+  </div>
+</header>
+
+<style>
+main{display:grid;gap:26px;padding-block:22px}
+.panel{background:#ffe9bd;border-radius:22px;padding:16px;display:grid;gap:12px}
+.panel p{font-size:15px}.panel button:not(.go){background:var(--card)}
+#lab{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 8px;margin:-6px -16px 0;scrollbar-width:thin}#lab button{flex:none;font-size:15px;padding-inline:14px}
+.hd{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px}.hd span{color:var(--soft);font-size:15px}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.item{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:2px 12px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:10px 12px}
+.item svg{width:84px;display:block;grid-row:1/3}
+.item h3{font-size:19px;line-height:1.3;overflow-wrap:anywhere}
+.item .me{font-size:13px;background:var(--ink);color:#fff;border-radius:8px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+.item p{font-size:15px;color:var(--soft);grid-column:2/4}
+.item .st{font-size:15px;white-space:nowrap}
+.item .ft{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:2px dashed var(--line);margin-top:8px;padding-top:4px;font-size:15px}
+.item .ft button{flex:none;min-height:44px;font-size:15px}
+.item[data-s=cooking]{background:#ffdc92;border-color:var(--go2);border-width:3px;box-shadow:0 5px 0 #eda84c}
+.item[data-s=cooking] p{color:var(--ink)}
+.item[data-s=done],.item[data-s=skipped]{grid-template-columns:56px minmax(0,1fr) auto;padding:7px 12px;border-color:#0000}
+.item[data-s=done] svg,.item[data-s=skipped] svg{width:56px;opacity:.75}
+.item[data-s=done] h3,.item[data-s=skipped] h3{font-size:17px}
+.item[data-s=done] .st{color:var(--ok)}
+.empty{border:3px dashed #edc983;border-radius:20px;padding:22px 16px;text-align:center;color:var(--soft)}
+.col{display:grid;gap:26px;align-content:start}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px}}
+.how ol{margin:0;padding-left:1.3em;display:grid;gap:8px;font-size:15px}.how b{display:block;font-weight:400;font-size:17px}
+.foot{color:var(--soft);font-size:14px}
+</style>
+<main class="wrap">
+  <div class="col">
+    <section class="panel" id="welcome" hidden>
+      <h2>先在這支裝置試玩</h2>
+      <p id="wtext">還沒有連接 Supabase 也能測試全部流程：報到、接力、換便當動畫與倒數。資料只存在這個瀏覽器。</p>
+      <button class="go big" id="bLocal">啟用單機測試</button>
+    </section>
+    <section id="lab" aria-label="單機測試工具" hidden>
+      <button id="bAdd4">加入 4 位測試者</button>
+      <button id="bFast">快轉到剩 5 秒</button>
+      <button id="bAdd1">加入 1 位</button>
+      <button id="bLate">模擬超時沒人來</button>
+      <button id="bClear">清空重來</button>
+      <button class="quiet" id="bExit">結束測試</button>
+    </section>
+    <section>
+      <div class="hd"><h2>排隊隊伍</h2><span id="cnt"></span></div>
+      <ul class="list" id="queue"></ul>
+      <p class="empty" id="qEmpty">微波爐正閒著。按下方「加入排隊」，你就是今天的第一棒！</p>
+    </section>
+  </div>
+  <div class="col">
+    <section>
+      <div class="hd"><h2>完成區</h2><span id="dcnt"></span></div>
+      <ul class="list" id="done"></ul>
+      <p class="empty" id="dEmpty">熱騰騰的便當，取餐後會出現在這裡。</p>
+    </section>
+    <section class="panel how">
+      <h2>怎麼接力？</h2>
+      <ol><li><b>先報到</b>把便當放在微波爐旁，就可以回座位等。</li><li><b>叮！換你了</b>收到通知時，前一位已經幫你開始微波，慢慢走過來就好。</li><li><b>幫下一位</b>取走便當，放入下一份、設定分鐘數並啟動，再按「完成接力」。</li></ol>
+    </section>
+    <section class="panel">
+      <h2>到號提醒</h2>
+      <p id="aText"></p>
+      <button id="bAlert">開啟提醒</button>
+      <button id="bTest" hidden>10 秒後傳一則測試通知</button>
+      <label class="ck" id="lWatch" hidden><input type="checkbox" id="iWatch">微波爐停了 10 秒沒人處理、後面還有人等，也通知我</label>
+      <p id="aLimit"></p>
+    </section>
+    <p class="foot"><span id="ftext"></span> <button class="quiet" id="bMode" hidden></button></p>
+  </div>
+</main>
+
+<style>
+.dock{position:fixed;inset:auto 0 0;z-index:5;background:var(--card);border-top:2px solid var(--line);padding:10px 0 calc(12px + env(safe-area-inset-bottom,0px))}
+.dock .wrap{display:flex;gap:12px;align-items:center;justify-content:space-between}
+#mine{font-size:15px;line-height:1.35}#mine b{font-weight:400;font-size:17px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dock .go{flex:none}
+dialog{border:0;border-radius:26px;background:var(--card);color:var(--ink);padding:22px 20px;width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;box-shadow:0 12px 0 #43240f33}
+dialog::backdrop{background:#43240f99}
+dialog h2{font-size:25px;margin-bottom:8px}
+dialog form,.stk{display:grid;gap:14px}
+label.f{display:grid;gap:5px;font-size:15px;color:var(--soft)}
+.f input,.f select{width:100%;min-height:50px;font-size:17px;color:var(--ink);background:#fff;border:2px solid #e5c791;border-radius:14px;padding:8px 14px}
+.f select{appearance:none;-webkit-appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2343240f' stroke-width='2'/%3E%3C/svg%3E") right 16px center/12px no-repeat}
+.mins,.kinds{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:12px}.kinds{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mins legend,.kinds legend{font-size:15px;color:var(--soft);padding:0;margin-bottom:5px}
+.mins label,.kinds label{position:relative;display:block}.mins input,.kinds input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.mins span,.kinds span{display:grid;place-items:center;min-height:54px;font-size:20px;border:2px solid #e5c791;border-radius:14px;background:#fff}
+.mins input:checked+span,.kinds input:checked+span{background:var(--go);border-color:var(--go2);box-shadow:inset 0 0 0 2px var(--go2)}.mins input:focus-visible+span,.kinds input:focus-visible+span{outline:3px solid #a3410a;outline-offset:2px}
+.kinds span{font-size:17px;padding:10px 6px 8px;gap:6px;align-content:end}.kinds svg{width:100%;max-width:120px;display:block}
+.setm{background:var(--ink);color:#fff;border-radius:14px;padding:8px 14px;text-align:center;font-size:18px}.setm b{font-size:28px;font-weight:400;color:#ffd257;vertical-align:-2px}
+.pic{width:min(210px,62%);margin:auto;display:block}.pic svg,.two svg{width:100%;display:block}
+.err{color:#a5280a;font-size:15px}
+.two{display:grid;grid-template-columns:1fr 28px 1fr;align-items:center;gap:8px;text-align:center;font-size:15px;background:#ffe9bd;border-radius:18px;padding:12px}
+ol.steps{margin:0;padding-left:1.4em;display:grid;gap:5px}
+label.ck{display:flex;gap:10px;align-items:center;min-height:44px}label.ck input{width:24px;height:24px;flex:none;accent-color:#d9640f}
+.num{font-size:64px;line-height:1;color:var(--hot)}
+.warn{background:#ffdfc9;border-radius:14px;padding:10px 14px;font-size:15px}
+#toast{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);z-index:9;width:max-content;max-width:calc(100vw - 32px);background:var(--ink);color:#fff;border-radius:16px;padding:10px 18px;opacity:0;pointer-events:none;transition:opacity .25s;border:0;margin:0;inset-block-start:auto}
+#toast.show{opacity:1}
+</style>
+<div class="dock"><div class="wrap"><div id="mine"></div><button class="go big" id="bJoin">加入排隊</button></div></div>
+
+<dialog id="dJoin" aria-labelledby="jt"><form id="fJoin" novalidate>
+  <h2 id="jt">加入排隊</h2>
+  <label class="f">名字<input id="iName" maxlength="12" autocomplete="nickname" placeholder="例如：柔 Zoey" enterkeyhint="done"></label>
+  <fieldset class="kinds"><legend>你的便當裝在哪裡？</legend><label><input type="radio" name="kind" id="iK0" value="超商餐盒" checked><span id="kp0"></span></label><label><input type="radio" name="kind" id="iK1" value="碗"><span id="kp1"></span></label><label><input type="radio" name="kind" id="iK2" value="便當盒"><span id="kp2"></span></label></fieldset>
+  <fieldset class="mins"><legend>微波時間</legend><label><input type="radio" name="min" id="iMin3" value="3" checked><span>3 分鐘</span></label><label><input type="radio" name="min" id="iMin5" value="5"><span>5 分鐘</span></label></fieldset>
+  <p class="warn" id="jHint" hidden></p>
+  <p class="err" id="jErr" role="alert" hidden></p>
+  <button class="go big" id="bSubmit" type="submit">加入排隊</button>
+  <button class="quiet" type="button" id="bJoinX">先不要</button>
+</form></dialog>
+<dialog id="dLogin" aria-labelledby="lt2"><form id="fLogin" novalidate>
+  <h2 id="lt2">第一次使用</h2>
+  <label class="f"><span>輸入<span data-code></span>（下次不用再輸入）</span><input id="iCode" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"></label>
+  <p class="err" id="lErr" role="alert" hidden></p>
+  <p class="warn" id="lHint" hidden></p>
+  <button class="go big" id="bLogin" type="submit">進入</button>
+  <button class="quiet" type="button" id="bLoginX">改用單機測試</button>
+</form></dialog>
+<dialog id="dAsk"><div class="stk" id="askBox"></div></dialog>
+<dialog id="dNote"><div class="stk" id="noteBox"></div></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+/* ╔══════════════════════════════════════════════════════════╗
+   ║  多人同步設定：填入 Supabase 的網址與「公開」金鑰即可啟用   ║
+   ║  金鑰請用 sb_publishable_ 開頭（或舊版 anon key）。        ║
+   ║  絕對不要填 sb_secret_ 或 service_role 金鑰。             ║
+   ║  兩格留空 = 只使用單機測試模式。                          ║
+   ╚══════════════════════════════════════════════════════════╝ */
+const CONFIG = {
+  SUPABASE_URL: 'https://enasmgyhvbtjuncdlwqx.supabase.co',
+  SUPABASE_KEY: 'sb_publishable_kSWCG_PSl59mQ3qMiYWwRA_jiu4AxPH',
+  CODE_LABEL: '通行碼'      // 第一次使用時輸入欄位的名稱，不要把通行碼本身寫在這裡
+};
+</script>
+<script>
+{
+'use strict';
+const LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
+const MINUTES=[3,5], GRACE=60;                  // 可選分鐘、寬限秒數；修改時 schema.sql 也要同步
+const mins=e=>e.minutes||3;
+const KINDS=['超商餐盒','碗','便當盒'];
+const kind=e=>({'超商':'超商餐盒','自製':'便當盒'})[e.source]||e.source;   // 舊資料沿用
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ls={get(k,d){try{const v=localStorage.getItem('bento-relay.'+k);return v===null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('bento-relay.'+k,JSON.stringify(v));return true}catch{return false}}};
+const uuid=()=>{if(globalThis.crypto?.randomUUID)return crypto.randomUUID();const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');return h.replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/,'$1-$2-$3-$4-$5')};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ───────────── 便當插畫（全部為 SVG） ───────────── */
+const broc=(x,y,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M-3 4h7l2 12h-10Z" fill="#a9cc7a"/><circle cx="-6" cy="1" r="7" fill="#4f9147"/><circle cx="7" cy="1" r="7" fill="#437f3d"/><circle cy="-5" r="8" fill="#62a558"/></g>`;
+const LEG=`<g stroke-linecap="round" stroke-linejoin="round"><path d="M54 25 70 11" stroke="#b98a55" stroke-width="12"/><circle cx="69" cy="6" r="6.500" fill="#fff8e6" stroke="#b98a55" stroke-width="2.500"/><circle cx="76" cy="13" r="6.500" fill="#fff8e6" stroke="#b98a55" stroke-width="2.500"/><path d="M52 27 71 10" stroke="#fff8e6" stroke-width="7.500"/><path d="M61 21C63 26 60 31 56 36 51 43 50 50 43 56 33 65 15 63 8 53 1 43 4 28 14 21 23 15 31 18 39 17 46 16 50 12 55 14 58 15 60 18 61 21Z" fill="#d17a28" stroke="#8d4a15" stroke-width="2.500"/><path d="M58 28C54 38 50 49 42 55 32 62 16 60 9 51 22 56 35 52 42 43 47 36 52 32 58 28Z" fill="#a9581a"/><path d="M12 34C14 27 20 24 27 24" stroke="#ffcf85" stroke-width="5" fill="none"/><path d="M35 24h5" stroke="#ffcf85" stroke-width="4"/><g fill="#8d4a15"><circle cx="22" cy="36" r="1.700"/><circle cx="32" cy="33" r="1.700"/><circle cx="29" cy="43" r="1.700"/><circle cx="41" cy="31" r="1.700"/><circle cx="18" cy="45" r="1.700"/></g></g>`;
+const PORK=`<path d="m50 17 17-9" stroke="#fff4dc" stroke-width="8" stroke-linecap="round"/><circle cx="69" cy="5" r="5" fill="#fff4dc"/><circle cx="72" cy="12" r="5" fill="#fff4dc"/><path d="M4 26C2 9 20 2 37 5 55 8 61 19 54 31 47 43 30 45 17 42 8 40 5 34 4 26Z" fill="#a85f1c"/><path d="M6 23C5 9 21 3 36 6 52 9 57 18 51 28 44 38 29 40 18 37 10 35 7 30 6 23Z" fill="#d08a35"/><path d="M15 15q6-5 14-4M17 27q9 5 17 2M38 15l7 4" stroke="#f2bd70" stroke-width="3.500" fill="none" stroke-linecap="round"/><circle cx="26" cy="19" r="1.8" fill="#8d4a15"/><circle cx="36" cy="25" r="1.8" fill="#8d4a15"/><path d="M22 55Q54 64 76 36" stroke="#8f2c20" stroke-width="16" fill="none" stroke-linecap="round"/><path d="M22 53Q53 61 75 35" stroke="#c94a35" stroke-width="12" fill="none" stroke-linecap="round"/><path d="M24 50Q50 56 69 36" stroke="#ee8a70" stroke-width="3" fill="none" stroke-linecap="round"/><path d="m33 51 3 9M45 51l5 8M57 46l7 6" stroke="#7d2318" stroke-width="2.600" stroke-linecap="round"/>`;
+const grains=(x,y,w,h,n)=>{let s='';for(let i=0;i<n;i++)s+=`<ellipse cx="${(x+(i*37%97)/97*w).toFixed(1)}" cy="${(y+(i*53%89)/89*h).toFixed(1)}" rx="3" ry="1.6" transform="rotate(${i*47%180} ${(x+(i*37%97)/97*w).toFixed(1)} ${(y+(i*53%89)/89*h).toFixed(1)})"/>`;return `<g fill="#eadfcb">${s}</g>`};
+const ume=(x,y)=>`<circle cx="${x}" cy="${y}" r="7" fill="#d8402f"/><path d="M${x-3} ${y-3}q3-2 5 0" stroke="#f59a84" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+function bento(e){
+ const k=kind(e),shadow='<ellipse cx="100" cy="124" rx="90" ry="7" fill="#43240f" opacity=".28"/>',svg=x=>`<svg viewBox="0 0 200 132" role="img" aria-label="${esc(k)}">${x}</svg>`;
+ if(k==='超商餐盒')return svg(`${shadow}<path d="M8 82H192L181 118a8 8 0 0 1-8 6H27a8 8 0 0 1-8-6Z" fill="#c8925a"/><path d="M8 88H192l-3 9H11Z" fill="#a87340" opacity=".5"/><rect x="4" y="11" width="192" height="88" rx="15" fill="#e8bd84"/><rect x="4" y="11" width="192" height="84" rx="15" fill="#f4d3a2"/><rect x="13" y="18" width="174" height="73" rx="10" fill="#fffaf0"/><rect x="18" y="23" width="70" height="64" rx="7" fill="#fffef9"/>${grains(24,28,58,54,34)}<path d="M36 50h34v12H36Z" fill="#3b4a35" opacity=".85"/><rect x="92" y="23" width="90" height="64" rx="7" fill="#fbe6bd"/><path d="M94 70q12-12 22 0t22 0 22 0 20 0v10a7 7 0 0 1-7 7H99a7 7 0 0 1-7-7Z" fill="#8dbf6b"/><g transform="translate(95 21)">${LEG}</g><rect x="10" y="15" width="180" height="79" rx="12" fill="#e9f6ff" opacity=".2" stroke="#fff" stroke-width="3"/><path d="M34 16h30L36 93H14V72ZM74 16h9L55 93h-9ZM168 16h12L156 93h-13Z" fill="#fff" opacity=".42"/><rect x="58" y="99" width="84" height="21" rx="6" fill="#fffdf8"/><path d="M64 99h27v21H64a6 6 0 0 1-6-6v-9a6 6 0 0 1 6-6Z" fill="#e8582a"/><path d="M66 105v9M70 105v9M73 105v9M78 105v9M82 105v9M85 105v9" stroke="#fff" stroke-width="2"/><path d="M99 107h34M99 113h22" stroke="#43240f" stroke-width="3" stroke-linecap="round"/>`);
+ if(k==='碗')return svg(`<ellipse cx="100" cy="125" rx="62" ry="6" fill="#43240f" opacity=".28"/><path d="M70 112h60l-5 13H75Z" fill="#c9d6e2"/><path d="M20 46C21 88 52 117 100 117s79-29 80-71Z" fill="#fffdf8"/><path d="M136 46h44c-1 42-32 71-80 71 26-14 38-38 36-71Z" fill="#dfe7ee"/><path d="M23 62c1 5 2 9 4 14q12-13 24 0t24 0 25 0 25 0 24 0 24 0c2-5 3-9 4-14Z" fill="#3f7fbd"/><path d="M41 98q59 21 118 0" stroke="#3f7fbd" stroke-width="4" fill="none" stroke-linecap="round"/><ellipse cx="100" cy="46" rx="82" ry="27" fill="#fffdf8"/><ellipse cx="100" cy="46" rx="82" ry="27" fill="none" stroke="#b9cbdb" stroke-width="2.500"/><ellipse cx="100" cy="46" rx="72" ry="21" fill="#d98a3a"/><ellipse cx="100" cy="48" rx="68" ry="18" fill="#eeb05c"/><g fill="none" stroke="#fff0c4" stroke-width="5" stroke-linecap="round"><path d="M44 50q14-14 28 0t28 0 28 0"/><path d="M52 58q14-12 28 0t28 0 24 0"/><path d="M60 40q12-10 24 0t24 0"/></g><ellipse cx="66" cy="38" rx="21" ry="13" fill="#fffdf6" stroke="#e6d3ae" stroke-width="2"/><ellipse cx="67" cy="38" rx="11" ry="7.500" fill="#ffb02e"/><path d="M62 35q3-2 6-1" stroke="#ffe09a" stroke-width="2.500" fill="none" stroke-linecap="round"/><g transform="rotate(-8 126 38)"><rect x="104" y="28" width="46" height="21" rx="10" fill="#a9583a"/><rect x="107" y="30" width="40" height="15" rx="7.500" fill="#d98a66"/><path d="M113 37q8-5 15 0t14 0" stroke="#f8d3bd" stroke-width="3.500" fill="none" stroke-linecap="round"/></g><path d="M92 28q8-9 17-3 9 1 7 9-9 8-18 4-8-3-6-10Z" fill="#62a558"/><path d="M96 32q9-4 16-2" stroke="#b9dc9a" stroke-width="2.500" fill="none" stroke-linecap="round"/><g fill="#5d9a55"><circle cx="146" cy="55" r="3"/><circle cx="136" cy="60" r="3"/><circle cx="152" cy="48" r="2.500"/></g>`);
+ return svg(`${shadow}<path d="M5 66H195V98a26 26 0 0 1-26 26H31A26 26 0 0 1 5 98Z" fill="#5f9857"/><rect x="5" y="9" width="190" height="98" rx="26" fill="#8fc586" stroke="#5f9857" stroke-width="2.500"/><rect x="14" y="17" width="172" height="81" rx="19" fill="#f2dfbd"/><rect x="18" y="21" width="56" height="73" rx="15" fill="#fffef9"/>${grains(26,27,40,60,26)}${ume(46,56)}<path d="M30 34h3M58 38h3M34 78h3M60 74h3M44 30h3" stroke="#43240f" stroke-width="2.400" stroke-linecap="round"/><rect x="78" y="21" width="66" height="73" rx="9" fill="#fff6e2"/><path d="M80 78q8-10 16 0t16 0 16 0 14 0v7a8 8 0 0 1-8 8H88a8 8 0 0 1-8-8Z" fill="#8dbf6b"/><g transform="translate(80 26) scale(.75 .82)">${PORK}</g><rect x="148" y="21" width="34" height="34" rx="10" fill="#fff6e2"/><rect x="151" y="27" width="13" height="22" rx="5" fill="#ffd257"/><rect x="166" y="27" width="13" height="22" rx="5" fill="#ffd257"/><path d="M157.500 33v10M172.500 33v10" stroke="#e9a126" stroke-width="3" stroke-linecap="round"/><rect x="148" y="59" width="34" height="35" rx="10" fill="#fff6e2"/>${broc(159,72,.85)}<circle cx="172" cy="82" r="7" fill="#e2452f"/><path d="M169 79q2-2 4 0" stroke="#ffb3a0" stroke-width="2" fill="none"/><g fill="#fff" opacity=".6" transform="translate(100 115)">${[0,72,144,216,288].map(a=>`<circle r="2.6" cy="-3.4" transform="rotate(${a})"/>`).join('')}</g>`);
+}
+const SEG={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg','-':'g'};
+const SP={a:'M2 0h8',b:'M12 2v8',c:'M12 14v8',d:'M2 24h8',e:'M0 14v8',f:'M0 2v8',g:'M2 12h8'};
+function led(t){let x=2;return [...t].map(c=>{if(c===':'){const s=`<circle cx="${x+1}" cy="8" r="2"/><circle cx="${x+1}" cy="18" r="2"/>`;x+=6;return `<g fill="#ffd257">${s}</g>`}const s=`<g transform="translate(${x} 1)" stroke-width="2.8" stroke-linecap="round" fill="none"><path d="${Object.values(SP).join('')}" stroke="#59402f"/><path d="${[...SEG[c]].map(k=>SP[k]).join('')}" stroke="#ffd257"/></g>`;x+=15.500;return s}).join('')}
+
+/* ───────────── 共用狀態 ───────────── */
+const S={mode:null,entries:[],offset:0,ok:true,rt:false,loaded:false,busy:false,locked:false};
+const now=()=>Date.now()+S.offset;
+const cur=()=>S.entries.find(e=>e.status==='cooking');
+const waiting=()=>S.entries.filter(e=>e.status==='waiting').sort((a,b)=>a.pos-b.pos);
+const mineIds=()=>ls.get('mine',[]);
+const isMine=e=>S.mode==='local'||mineIds().includes(e.id);
+const left=e=>mins(e)*60-(now()-e.started)/1000;
+const tag=e=>`${e.num}號 ${e.name}`;
+const meal=e=>[kind(e),e.id&&mins(e)+' 分鐘'].filter(Boolean).join('・');
+const mmss=s=>{s=Math.max(0,Math.ceil(s));return String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const hhmm=t=>new Date(t).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
+const cleanName=s=>s.normalize('NFKC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2060\ufeff]/g,'').replace(/\s+/g,' ').trim();
+const ERR={
+ name_required:'請輸入名字。',name_too_long:'名字最多 12 個字。',duplicate_name:'這個名字已經在隊伍裡了，請換個名字或加上姓氏。',
+ bad_option:'選項不正確，請重新整理網頁後再試。',queue_full:'今天的隊伍已滿，請稍後再試。',not_found:'找不到這筆排隊紀錄。',
+ not_owner:'只有本人的手機可以操作；超時 1 分鐘後，現場同仁可以代為處理。',cooking_cannot_cancel:'便當已經開始微波，不能取消。',not_waiting:'這筆排隊已經不在等待中。',
+ already_done:'這一棒已經有人完成了，畫面已更新。',queue_changed:'隊伍剛剛有變動，請確認最新的下一位再操作。',microwave_busy:'微波爐正在使用中。',
+ bad_push:'背景通知設定失敗，請關閉提醒後再開啟一次。',need_login:'請先輸入通行碼。',wrong_code:'通行碼不正確，請再確認一次。',too_many:'輸入錯誤次數太多，請 10 分鐘後再試。',no_code:'管理者還沒有設定通行碼，請通知管理者。',helper_required:'請填寫代為處理的人是誰。',storage:'這個瀏覽器不允許儲存資料，請關閉無痕模式再試。',network:'連不上伺服器，請確認網路後再試一次。'};
+class Oops extends Error{constructor(c){super(c);this.code=c}}
+const fail=c=>{throw new Oops(c)};
+
+/* ───────────── 單機測試：規則與 schema.sql 相同 ───────────── */
+const today=()=>{const d=new Date;return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`};
+const Local={
+ rows:()=>ls.get('local.v1',[]).filter(e=>e.day===today()),
+ async run(fn){const job=()=>{const r=this.rows(),out=fn(r);ls.set('local.v1',r)||fail('storage');return out};
+  return navigator.locks?.request?navigator.locks.request('bento-relay',job).catch(e=>{if(e instanceof Oops)throw e;return job()}):job()},
+ state(){return {now:Date.now(),entries:this.rows()}},
+ head:r=>r.filter(e=>e.status==='waiting').sort((a,b)=>a.pos-b.pos)[0],
+ join(v){return this.run(r=>{
+  const name=cleanName(v.name);name||fail('name_required');[...name].length>12&&fail('name_too_long');
+  (!KINDS.includes(v.source)||!MINUTES.includes(v.minutes))&&fail('bad_option');
+  r.some(e=>['waiting','cooking'].includes(e.status)&&e.name.toLowerCase()===name.toLowerCase())&&fail('duplicate_name');
+  const n=Math.max(0,...r.map(e=>e.num))+1;
+  r.push({id:v.id,day:today(),num:n,pos:Math.max(n,...r.map(e=>e.pos+1)),name,source:v.source,minutes:v.minutes,status:'waiting',defers:0,joined:Date.now(),started:null,finished:null,helper:null})})},
+ cancel(id){return this.run(r=>{const e=r.find(e=>e.id===id)||fail('not_found');e.status==='cooking'&&fail('cooking_cannot_cancel');e.status!=='waiting'&&fail('not_waiting');e.status='cancelled';e.finished=Date.now()})},
+ start(id,helper){return this.run(r=>{r.some(e=>e.status==='cooking')&&fail('microwave_busy');const h=this.head(r);h?.id!==id&&fail('queue_changed');h.status='cooking';h.started=Date.now()})},
+ relay(id,next,helper){return this.run(r=>{const c=r.find(e=>e.id===id)||fail('not_found');c.status!=='cooking'&&fail('already_done');const h=this.head(r);(h?.id??null)!==next&&fail('queue_changed');
+  const t=Date.now();c.status='done';c.finished=t;c.helper=helper||null;if(h){h.status='cooking';h.started=t}})},
+ defer(id,curId){return this.run(r=>{const c=r.find(e=>e.status==='cooking');(c?.id??null)!==curId&&fail('queue_changed');const h=this.head(r);h?.id!==id&&fail('queue_changed');
+  const others=r.some(e=>e.status==='waiting'&&e.id!==id);h.defers++;if(h.defers>1||!others){h.status='skipped';h.finished=Date.now()}else h.pos=Math.max(...r.map(e=>e.pos))+1})}
+};
+
+/* ───────────── 多人同步：Supabase ───────────── */
+let sb,seq=0,seen=0;
+const token=()=>{let t=ls.get('token',null);if(!t){t=uuid();ls.set('token',t)}return t};
+const badKey=k=>{if(/^sb_secret_/.test(k))return true;try{return JSON.parse(atob(k.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).role==='service_role'}catch{return false}};
+const configured=()=>!!(CONFIG.SUPABASE_URL&&CONFIG.SUPABASE_KEY);
+async function rpc(fn,args={}){
+ let r;try{sb||await connect();r=await sb.rpc(fn,args).abortSignal(AbortSignal.timeout?.(10000)??new AbortController().signal)}catch(e){fail('network')}
+ if(r.error){const m=(r.error.message||'').trim();if(ERR[m])fail(m);console.error('[Supabase]',r.error);fail('network')}
+ return r.data;
+}
+function loadLib(){return new Promise((ok,no)=>{if(window.supabase)return ok();const s=document.createElement('script');s.src=LIB;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('lib'))};document.head.append(s)})}
+let connecting;
+function connect(){return connecting??=(async()=>{await loadLib();
+ sb=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+ sb.channel('bento-relay').on('postgres_changes',{event:'*',schema:'public',table:'bento_ping'},()=>S.locked||refresh()).subscribe(s=>{S.rt=s==='SUBSCRIBED';if(S.rt&&!S.locked)refresh();chip()});
+})().finally(()=>connecting=null)}
+let flushed=0;
+const callPush=(body={})=>fetch(CONFIG.SUPABASE_URL.replace(/\/+$/,'')+'/functions/v1/bento-push',{method:'POST',keepalive:true,headers:{apikey:CONFIG.SUPABASE_KEY,'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>r.ok?r.json():Promise.reject(new Error('push '+r.status)));
+const flushPush=(ms=0)=>{flushed=Date.now();setTimeout(()=>callPush().catch(()=>{}),ms)};   // 請伺服器把待寄的背景通知寄出
+const sent=x=>{flushed=Date.now();callPush().catch(()=>{});return x};
+const Online={
+ async state(){return rpc('bento_state',{p_token:token()})},
+ async join(v){ls.set('mine',[...mineIds(),v.id].slice(-60));return rpc('bento_join',{p_id:v.id,p_name:v.name,p_source:v.source,p_minutes:v.minutes,p_token:token()})},
+ async cancel(id){return rpc('bento_cancel',{p_id:id,p_token:token()})},
+ start:(id,helper)=>rpc('bento_start',{p_id:id,p_token:token(),p_helper:helper||null}).then(sent),
+ relay:(id,next,helper)=>rpc('bento_relay',{p_current:id,p_next:next,p_token:token(),p_helper:helper||null}).then(sent),
+ defer:(id,curId)=>rpc('bento_defer',{p_id:id,p_current:curId,p_token:token()}).then(sent)
+};
+const api=()=>S.mode==='local'?Local:Online;
+
+/* ───────────── 讀取狀態 ───────────── */
+async function refresh(){
+ if(!S.mode){draw();return}
+ const mode=S.mode,my=++seq,t0=Date.now();
+ try{
+  const d=await api().state();
+  if(mode!==S.mode||my<seen)return;               // 舊回應不可蓋掉新畫面
+  seen=my;const t1=Date.now();
+  S.offset=mode==='local'?0:d.now-(t0+t1)/2;
+  S.entries=d.entries;S.ok=true;S.loaded=true;S.locked=false;
+  if(d.push&&Date.now()-flushed>12000)flushPush(Math.random()*3000);
+ }catch(e){if(mode!==S.mode)return;
+  if(e.code==='need_login'){S.locked=true;S.ok=true;S.entries=[];draw();login();return}
+  S.ok=false}
+ draw();events();
+}
+async function act(fn){                            // 所有寫入都走這裡，連點只算一次
+ if(S.busy)return false;S.busy=true;buttons();
+ try{await fn();return true}
+ catch(e){toast(ERR[e.code]||'發生問題，請再試一次。');return false}
+ finally{S.busy=false;await refresh();buttons()}
+}
+
+/* ───────────── 微波爐動畫 ───────────── */
+let shown=null,swapping=false;
+const anim=async(el,k,o)=>{const a=el.animate(k,{fill:'forwards',easing:'cubic-bezier(.45,.05,.35,1)',...o});await Promise.race([a.finished.catch(()=>{}),sleep((o.duration||0)+(o.delay||0)+150)]);return a};
+const steamy=()=>{const c=cur(),st=$('stage'),live=!swapping&&c&&shown?.id===c.id,l=c?left(c):1;st.classList.toggle('on',!!live&&l>0);st.classList.toggle('ready',!!live&&l<=0)};
+async function syncOven(first){
+ if(swapping)return;
+ const c=cur()||null;
+ if((shown?.id||null)===(c?.id||null)){steamy();return}
+ const slot=$('slot'),door=$('door'),st=$('stage');
+ if(first||calm()||document.hidden){slot.innerHTML=c?bento(c):'';shown=c;panel();steamy();return}
+ swapping=true;steamy();
+ const old=shown;st.classList.add('open');
+ const d1=await anim(door,[{transform:'rotateY(0)'},{transform:'rotateY(-112deg)'}],{duration:320});
+ const jobs=[];
+ if(old){const o=slot.cloneNode(true);o.removeAttribute('id');slot.after(o);slot.innerHTML='';
+  jobs.push(anim(o,[{transform:'none'},{transform:'translate(-20%,10%) scale(1.12)',offset:.3},{transform:'translate(-330%,16%) scale(1.15)'}],{duration:720}).then(()=>o.remove()))}
+ const inDelay=old?430:0;
+ if(c){jobs.push((async()=>{await sleep(inDelay);slot.style.transform='translate(330%,16%)';slot.innerHTML=bento(c);
+  const a=await anim(slot,[{transform:'translate(330%,16%) scale(1.15)'},{transform:'translate(18%,10%) scale(1.12)',offset:.72},{transform:'none'}],{duration:800});slot.style.transform='';a.cancel()})())}
+ setTimeout(()=>{shown=c;panel()},old?450:100);
+ await Promise.all(jobs);
+ const d2=await anim(door,[{transform:'rotateY(-112deg)'},{transform:'rotateY(0)'}],{duration:320});
+ d1.cancel();d2.cancel();st.classList.remove('open');
+ shown=c;swapping=false;panel();steamy();
+ syncOven();                                       // 動畫期間若又有變化，接著播
+}
+
+/* ───────────── 畫面 ───────────── */
+let lastT='';
+function panel(){                                  // 微波爐旁的姓名、便當、時間
+ const c=shown,h=waiting()[0];
+ $('lb').textContent=c?'目前微波':'目前狀態';
+ $('who').textContent=c?tag(c):h?'等待放入便當':'微波爐空著';
+ $('meal').innerHTML=c?`${esc(meal(c))}`:h?`下一位：${esc(tag(h))}｜${esc(meal(h))}`:'';
+ tick();
+}
+function tick(){
+ const c=shown&&S.entries.find(e=>e.id===shown.id&&e.status==='cooking')||cur(),l=c?left(c):0,t=c?mmss(l):'--:--';
+ if(t!==lastT){lastT=t;$('time').innerHTML=[...t].map(x=>`<i${x===':'?' class="c"':''}>${x}</i>`).join('');$('led').innerHTML=led(t);$('knob').setAttribute('transform',`rotate(${c?Math.max(0,l)/300*270:0} 341 109)`)}
+ $('lt').textContent=c&&l<=0?`時間到，已過 ${mmss(-l)}`:'剩餘時間';
+ const now5=Date.now()/1000|0;
+ if(tick.s!==now5){tick.s=now5;steamy();buttons();etas();dock();if(c&&l<=0)timeUp(c)}
+}
+const idleSince=()=>Math.max(waiting()[0]?.joined||0,...S.entries.filter(e=>e.status==='done').map(e=>e.finished||0));
+const late=()=>{const c=cur();return c?left(c)<=-GRACE:!!waiting()[0]&&now()-idleSince()>=GRACE*1000};
+let actKey='';
+function buttons(){
+ const c=cur(),h=waiting()[0],l=c?left(c):0,B=[];let tip='';
+ if(!S.mode)tip='啟用單機測試後，就能馬上加入排隊。';
+ else if(c){
+  const m=isMine(c);
+  if(m)B.push(['relay',h?'完成接力':'取餐完成','go big']);
+  if(late())B.push(['proxy',`${c.name}沒出現？代為處理`,m?'':'go']);
+  tip=l>0?(m?(h?`好了之後，請順手幫 ${tag(h)} 放入便當。`:'後面沒有人了，取走便當後按「取餐完成」。'):(h?`完成後由 ${c.name} 幫 ${tag(h)} 接力。`:'這是最後一位。'))
+   :`時間到了，等 ${c.name} 取餐${h?`並幫 ${tag(h)} 接力`:''}。系統不會自動換下一位。`;
+ }else if(h){
+  const m=isMine(h);
+  if(m||late())B.push(['start',m?'便當已放入，開始微波':'代為開始微波','go big']);
+  if(late())B.push(['absent',`找不到 ${h.name} 的便當`,'']);
+  tip=`請 ${tag(h)} 放入便當、設定 ${mins(h)} 分鐘並啟動。`;
+ }else tip='第一棒放入自己的便當，之後就由前一位幫忙接力。';
+ $('tip').textContent=tip;
+ const k=JSON.stringify([B,S.busy]);
+ if(k!==actKey){actKey=k;$('acts').innerHTML=B.map(([a,t,cl])=>`<button data-act="${a}" class="${cl}"${S.busy?' disabled':''}>${esc(t)}</button>`).join('')}
+}
+const aheadOf=e=>{const w=waiting();return w.findIndex(x=>x.id===e.id)+(cur()?1:0)};
+const before=e=>{const w=waiting();return [cur(),...w.slice(0,w.findIndex(x=>x.id===e.id))].filter(Boolean)};
+const waitMin=e=>before(e).reduce((t,x)=>t+mins(x),0);
+function eta(e){const b=before(e),n=b.length;if(n<1)return '前面沒有人，輪到你開始';
+ const t=now()+b.reduce((s,x)=>s+(x.status==='cooking'?Math.max(0,left(x)):mins(x)*60),0)*1000;return `前面 ${n} 人・約 ${waitMin(e)} 分鐘・最快 ${hhmm(t)}`}
+function etas(){for(const el of document.querySelectorAll('[data-eta]')){const e=S.entries.find(x=>x.id===el.dataset.eta);if(e){const t=eta(e);if(el.textContent!==t)el.textContent=t}}}
+function dock(){
+ const m=S.entries.filter(isMine),c=m.find(e=>e.status==='cooking'),w=waiting().filter(isMine);
+ let h;
+ if(S.mode==='local')h=`<b>單機測試</b>隊伍中 ${waiting().length+(cur()?1:0)} 人`;
+ else if(S.locked)h='<b>第一次使用</b>請先輸入通行碼';
+ else if(c)h=`<b>${esc(tag(c))}</b>${left(c)>0?'你的便當微波中，請前往取餐':'時間到，請取餐接力'}`;
+ else if(w[0])h=`<b>${esc(tag(w[0]))}</b>${esc(eta(w[0]).split('・').slice(0,2).join('，'))}`;
+ else h=`<b>還沒排隊嗎？</b>隊伍中 ${waiting().length+(cur()?1:0)} 人`;
+ if(dock.h!==h){dock.h=h;$('mine').innerHTML=h}
+}
+const ST={cooking:'🔥 微波中',waiting:'⏳ 等待',done:'✅ 已完成',skipped:'已跳過'};
+const cardEls=new Map;
+function cards(){
+ const q=[cur(),...waiting()].filter(Boolean),d=S.entries.filter(e=>e.status==='done'||e.status==='skipped').sort((a,b)=>b.finished-a.finished);
+ const was=new Map([...cardEls].map(([id,el])=>[id,el.getBoundingClientRect()])),keep=new Set;
+ const place=(ul,list)=>list.forEach((e,i)=>{
+  keep.add(e.id);let el=cardEls.get(e.id);if(!el){el=document.createElement('li');el.className='item';cardEls.set(e.id,el)}
+  const html=`${bento(e)}<h3>${esc(tag(e))}${S.mode==='online'&&isMine(e)?'<span class="me">我</span>':''}</h3><span class="st">${ST[e.status]}</span><p>${esc(meal(e))}${e.helper?`・${esc(e.helper)} 代為處理`:''}${e.status==='waiting'&&e.defers?'・曾移到隊尾':''}</p>${e.status==='waiting'?`<div class="ft"><span data-eta="${esc(e.id)}"></span>${isMine(e)?`<button class="quiet" data-cancel="${esc(e.id)}">取消排隊</button>`:''}</div>`:''}`;
+  if(el._h!==html){el._h=html;el.innerHTML=html}el.dataset.s=e.status;
+  if(ul.children[i]!==el)ul.insertBefore(el,ul.children[i]||null)});
+ place($('queue'),q);place($('done'),d);
+ for(const [id,el] of cardEls)if(!keep.has(id)){el.remove();cardEls.delete(id)}
+ $('qEmpty').hidden=!!q.length;$('dEmpty').hidden=!!d.length;
+ $('cnt').textContent=q.length?`${q.length} 人`:'';$('dcnt').textContent=d.length?`${d.length} 份`:'';
+ etas();
+ if(!calm()&&!document.hidden)for(const [id,el] of cardEls){const a=was.get(id),b=el.getBoundingClientRect();
+  if(!a)el.animate([{opacity:0,transform:'translateY(18px)'},{opacity:1,transform:'none'}],{duration:320,easing:'ease-out'});
+  else if(Math.abs(a.top-b.top)>1||Math.abs(a.left-b.left)>1)el.animate([{transform:`translate(${a.left-b.left}px,${a.top-b.top}px)`},{transform:'none'}],{duration:700,easing:'cubic-bezier(.3,.9,.3,1)'})}
+}
+function chip(){
+ const c=$('chip'),on=S.mode==='online',bad=on&&!S.ok;c.dataset.s=bad?'bad':'';
+ c.textContent=!S.mode?'尚未啟用':!on?'單機測試中':badKey(CONFIG.SUPABASE_KEY)?'金鑰設定錯誤':bad?'連線中斷，重試中':S.locked?'請輸入通行碼':!S.loaded?'連線中':S.rt?'多人即時同步':'多人同步（每 5 秒）';
+}
+let firstDraw=true;
+function draw(){
+ chip();
+ const lost=S.mode==='online'&&!S.ok&&!S.loaded;
+ $('welcome').hidden=!!S.mode&&!lost;$('lab').hidden=S.mode!=='local';
+ if(lost)$('wtext').textContent='目前連不上多人同步伺服器，系統會自動重試。你也可以先切換到單機測試。';
+ $('ftext').textContent=S.mode==='local'?'單機測試資料只存在這個瀏覽器，隔天會重新編號。':S.mode==='online'?'隊伍每天重新編號。名字請用暱稱，輸入過通行碼的人都看得到。':'';
+ $('bMode').hidden=!(configured()&&S.mode);$('bMode').textContent=S.mode==='local'?'回到多人同步':'改用單機測試';
+ cards();if(firstDraw||!swapping&&(shown?.id===cur()?.id))panel();buttons();dock();
+ const f=firstDraw&&(S.loaded||!S.mode);syncOven(f);if(f)firstDraw=false;
+ if(askWatch){const k=askSig();if(k!==askWatch&&$('dAsk').open){$('dAsk').close();toast(ERR.queue_changed)}}
+ wake();
+}
+
+/* ───────────── 對話框 ───────────── */
+let tt;function toast(m){const t=$('toast');const d=[...document.querySelectorAll('dialog[open]')].pop();(d||document.body).append(t);t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),3600)}
+let askWatch=null;const askSig=()=>[cur()?.id,waiting()[0]?.id].join();
+function ask({title,html='',ok,alt,cls='go',watch}){
+ const d=$('dAsk');
+ $('askBox').innerHTML=`<h2 style="margin:0">${esc(title)}</h2>${html}<button class="${cls} big" data-r="ok">${esc(ok)}</button>${alt?`<button data-r="alt">${esc(alt)}</button>`:''}<button class="quiet" data-r="">返回</button>`;
+ const go=$('askBox').querySelector('[data-r=ok]'),chk=()=>{go.disabled=[...$('askBox').querySelectorAll('input')].some(i=>i.type==='checkbox'?!i.checked:!i.value.trim())};
+ $('askBox').oninput=chk;chk();askWatch=watch?askSig():null;d.showModal();
+ // 等 close 事件真正發生後才回傳，連續開兩個對話框時才不會互相干擾
+ return new Promise(res=>{let r=['',''];d.onclick=e=>{const b=e.target.closest('[data-r]');if(b){r=[b.dataset.r,$('askBox').querySelector('input[type=text]')?.value.trim()];d.close()}};d.onclose=()=>{askWatch=null;res(r)}});
+}
+const helperBox=()=>`<label class="f">你是誰？（會記錄在完成區）<input type="text" id="iHelper" maxlength="12" value="${esc(S.mode==='online'?ls.get('form',{}).name||'':'')}" placeholder="代為處理的人"></label>`;
+async function relay(proxy){
+ const c=cur(),h=waiting()[0];if(!c)return;const l=left(c);
+ const [r,helper]=await ask({watch:true,
+  title:proxy?`代替 ${c.name} 處理`:h?`幫 ${h.name} 接力`:'取餐完成？',
+  html:(h?`<div class="two"><div>${bento(c)}取出 ${esc(tag(c))}</div><span aria-hidden="true">→</span><div>${bento(h)}放入 ${esc(tag(h))}<br>${esc(meal(h).replace(/・\d+ 分鐘$/,''))}</div></div><p class="setm">這次請設定 <b>${mins(h)}</b> 分鐘</p>`:`<div class="pic">${bento(c)}</div>`)
+   +(!proxy&&l>30?`<p class="warn">倒數還有 ${mmss(l)}，確定已經微波好了嗎？</p>`:'')
+   +(proxy?`<label class="ck"><input type="checkbox">我在微波爐旁，已把 ${esc(c.name)} 的便當拿出來放好</label>${h?`<label class="ck"><input type="checkbox">已放入 ${esc(h.name)} 的便當，設定 <b>${mins(h)} 分鐘</b>並啟動</label>`:''}${helperBox()}`
+    :h?`<ol class="steps"><li>取出自己的便當</li><li>放入 ${esc(h.name)} 的便當</li><li>設定 <b>${mins(h)} 分鐘</b>，按下啟動</li></ol>`:'<p>請確認已經把便當拿出微波爐。</p>'),
+  ok:h?(proxy?'都做好了，代為接力':'都做好了，完成接力'):'取餐完成',alt:h?`找不到 ${h.name} 的便當`:''});
+ if(r==='alt'){if(await absent()&&cur()?.id===c.id)relay(proxy);return}
+ if(r==='ok')await act(()=>api().relay(c.id,h?.id??null,proxy?helper:null));
+}
+async function absent(){
+ const h=waiting()[0],c=cur();if(!h)return false;const last=h.defers>0||waiting().length<2;
+ const [r]=await ask({watch:true,title:`找不到 ${h.name} 的便當`,html:`<div class="pic">${bento(h)}</div><p>${last?(h.defers?'他已經順延過一次，這次會移出隊伍。需要時可以重新報到。':'後面沒有其他人，會先將他移出隊伍。需要時可以重新報到。'):'會把他移到隊伍最後，號碼不變，讓後面的人先微波。'}</p><label class="ck"><input type="checkbox">我在微波爐旁，確認沒有這份便當</label>`,ok:last?'移出隊伍':'移到隊尾'});
+ return r==='ok'&&act(()=>api().defer(h.id,c?.id??null));
+}
+async function start(){
+ const h=waiting()[0];if(!h)return;const m=isMine(h);
+ const [r,helper]=await ask({watch:true,title:'開始微波？',html:`<div class="pic">${bento(h)}</div><p>請確認 ${esc(tag(h))}（${esc(meal(h))}）已放入，微波爐已設定 <b>${mins(h)} 分鐘</b>並啟動。</p>${m?'':helperBox()}`,ok:'已啟動，開始倒數'});
+ if(r==='ok'){if(m)tell(h.id+':turn');await act(()=>api().start(h.id,helper))}
+}
+$('acts').onclick=e=>{const a=e.target.closest('[data-act]')?.dataset.act;if(a&&!S.busy)({relay:()=>relay(false),proxy:()=>relay(true),start,absent})[a]()};
+$('queue').onclick=async e=>{const id=e.target.closest('[data-cancel]')?.dataset.cancel,x=S.entries.find(v=>v.id===id);if(!x)return;
+ const [r]=await ask({title:'取消排隊？',html:`<p>${esc(tag(x))} 會離開隊伍，之後要重新報到並重新排號。</p>`,ok:'取消排隊'});
+ if(r==='ok'&&await act(()=>api().cancel(id)))toast(`${tag(x)} 已取消排隊`)};
+
+/* ───────────── 報到表單 ───────────── */
+const form=()=>({name:$('iName').value,source:KINDS.find((_,i)=>$('iK'+i).checked)||KINDS[0],minutes:$('iMin5').checked?5:3});
+const formSync=()=>ls.set('form',form());
+KINDS.forEach((k,i)=>$('kp'+i).innerHTML=bento({source:k})+k);
+{const f=ls.get('form',{}),i=KINDS.indexOf(kind(f));$('iK'+Math.max(0,i)).checked=true;$('iName').value=f.name||'';$(f.minutes===5?'iMin5':'iMin3').checked=true;formSync()}
+for(const id of ['iK0','iK1','iK2','iMin3','iMin5'])$(id).onchange=formSync;
+$('iName').oninput=()=>{$('jErr').hidden=true;formSync()};
+$('bJoin').onclick=async()=>{if(!S.mode){await setMode('local');toast('已啟用單機測試')}if(S.locked){login();return}$('jErr').hidden=true;$('dJoin').showModal();$('iName').focus()};
+$('bJoinX').onclick=()=>$('dJoin').close();
+/* 公司通行碼：由伺服器驗證，通過後記住這支手機的識別碼 */
+document.querySelectorAll('[data-code]').forEach(x=>x.textContent=CONFIG.CODE_LABEL||'通行碼');
+function login(){if($('dLogin').open)return;for(const d of document.querySelectorAll('dialog[open]'))d.close();
+ alertUI();
+ $('lHint').hidden=$('jHint').hidden;$('lHint').textContent=$('jHint').textContent;$('lErr').hidden=true;$('dLogin').showModal();$('iCode').focus()}
+$('dLogin').oncancel=e=>e.preventDefault();
+$('bLoginX').onclick=()=>{$('dLogin').close();setMode('local')};
+$('iCode').oninput=()=>$('lErr').hidden=true;
+$('fLogin').onsubmit=async e=>{e.preventDefault();if($('bLogin').disabled)return;
+ const v=$('iCode').value.trim(),err=c=>{$('lErr').textContent=ERR[c]||ERR.network;$('lErr').hidden=false};
+ if(!v){$('lErr').textContent=`請輸入${CONFIG.CODE_LABEL||'通行碼'}。`;$('lErr').hidden=false;return}
+ $('bLogin').disabled=true;
+ try{const d=await rpc('bento_login',{p_code:v,p_token:token()});if(!d.ok)return err(d.reason);
+  $('iCode').value='';S.locked=false;await refresh();if(!S.locked){$('dLogin').close();toast('完成，這支手機下次不用再輸入');subscribe()}}
+ catch(x){err(x.code)}finally{$('bLogin').disabled=false}};
+let joinId=null;
+$('fJoin').onsubmit=async e=>{e.preventDefault();if($('bSubmit').disabled)return;
+ const f=form(),err=m=>{$('jErr').textContent=m;$('jErr').hidden=false};
+ if(!cleanName(f.name)){err(ERR.name_required);$('iName').focus();return}
+ $('bSubmit').disabled=true;const id=joinId??=uuid();   // 斷線重送沿用同一 id，不會重複報到
+ try{await api().join({...f,name:cleanName(f.name),id});joinId=null;$('dJoin').close();if(S.mode==='local'){$('iName').value='';formSync()}await refresh();ticket(id)}
+ catch(x){err(ERR[x.code]||'發生問題，請再試一次。');if(x.code!=='network')joinId=null;refresh()}
+ finally{$('bSubmit').disabled=false}};
+function note(html,ok){$('noteBox').innerHTML=html+`<button class="go big" data-x>${esc(ok)}</button>`;if(!$('dNote').open)$('dNote').showModal()}
+$('noteBox').onclick=e=>{if(e.target.closest('[data-x]'))$('dNote').close();if(e.target.closest('[data-alert]')){enableAlert();e.target.closest('[data-alert]').remove()}};
+function ticket(id){const e=S.entries.find(x=>x.id===id);if(!e||e.status!=='waiting')return;const n=aheadOf(e);
+ note(`<h2 style="margin:0">報到完成</h2><div class="two" style="grid-template-columns:auto 1fr"><span class="num">${e.num}</span><div>${bento(e)}</div></div><p style="font-size:18px">${esc(tag(e))}｜${esc(meal(e))}<br>目前排在第 ${n+1} 位，前面還有 ${n} 人。<br>${n?`預估等待約 ${waitMin(e)} 分鐘。`:'現在就輪到你，請放入便當並按「開始微波」。'}</p>${n?'<p>請先把便當放在微波爐旁，前一位會幫你放進去。</p>':''}${bg==='on'||bg==='local'&&ls.get('alert',false)||!n?'':'<button data-alert>開啟到號提醒</button>'}`,'知道了')}
+
+/* ───────────── 到號通知 ───────────── */
+const told=()=>ls.get('told.'+S.mode,[]);
+const tell=k=>{const t=told();if(t.includes(k))return false;ls.set('told.'+S.mode,[...t,k].slice(-300));return true};
+let ac,swReg;
+const beep=()=>{if(!ls.get('alert',false)||!ac)return;ac.resume?.();[660,880,1175].forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.18;o.frequency.value=f;o.type='triangle';g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.32);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.35)})};
+async function push(title,body,tagId){
+ beep();try{ls.get('alert',false)&&navigator.vibrate?.([200,100,200])}catch{}
+ if(!ls.get('alert',false)||!('Notification' in window)||Notification.permission!=='granted')return;
+ try{if(swReg)await swReg.showNotification(title,{body,tag:tagId,icon:'icon-192.png',vibrate:[200,100,200]});else new Notification(title,{body,tag:tagId})}catch{}
+}
+function events(){
+ if(!S.loaded)return;
+ for(const e of S.entries.filter(isMine)){
+  if(e.status==='cooking'&&tell(e.id+':turn')){
+   push('🍱 輪到你了！','你的便當已經開始微波，請前往微波爐取餐。',e.id);
+   const sim=S.mode==='local';
+   setTimeout(()=>{if(S.entries.find(x=>x.id===e.id)?.status==='cooking')note(`${sim?`<p class="warn">模擬 ${esc(tag(e))} 的手機畫面</p>`:''}<h2 style="margin:0">🍱 輪到你了！</h2><div class="pic">${bento(e)}</div><p style="font-size:18px">你的便當已經開始微波。<br>請前往微波爐取餐，並準備幫下一位接力。</p>`,'我出發了')},sim&&!calm()?2300:0)}
+  if(e.defers&&e.status==='waiting'&&tell(e.id+':d'+e.defers)&&S.mode==='online'){push('找不到你的便當','已移到隊伍最後，請把便當放到微波爐旁。',e.id);note(`<h2 style="margin:0">找不到你的便當</h2><p>現場同仁沒看到 ${esc(tag(e))} 的便當，所以先移到隊伍最後。請把便當放到微波爐旁。</p>`,'知道了')}
+  if(e.status==='skipped'&&tell(e.id+':s')&&S.mode==='online'){push('你的排隊已被跳過','現場找不到便當，需要時請重新報到。',e.id);note(`<h2 style="margin:0">你的排隊已被跳過</h2><p>現場同仁找不到 ${esc(tag(e))} 的便當。需要時請重新報到。</p>`,'知道了')}
+ }
+}
+function timeUp(c){if(isMine(c)&&tell(c.id+':up')){const h=waiting()[0];push('便當微波好了',h?`請取餐，並幫 ${tag(h)} 放入便當。`:'請前往取餐。',c.id+'u');toast(`${tag(c)} 的時間到了，請取餐${h?`並幫 ${tag(h)} 接力`:''}`)}}
+let lock;
+async function wake(){                             // 沒有背景推播時，排隊期間保持螢幕亮著，避免漏接提醒
+ const want=S.mode==='online'&&bg!=='on'&&ls.get('alert',false)&&S.entries.some(e=>isMine(e)&&['waiting','cooking'].includes(e.status))&&!document.hidden;
+ try{if(want&&!lock){lock='…';lock=await navigator.wakeLock?.request('screen')||null;lock?.addEventListener('release',()=>lock=null)}else if(!want&&lock?.release){const l=lock;lock=null;await l.release()}}catch{lock=null}
+}
+const audio=()=>{try{ac??=new (window.AudioContext||window.webkitAudioContext)();ac.resume?.()}catch{}};
+/* 背景推播：手機鎖定或網頁關閉時也能通知 */
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const INAPP=/\bLine\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
+const HOME=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
+let bg='off';                                      // off | on | busy | local | home | inapp | none | denied | setup
+async function subscribe(){
+ if(S.locked){bg='off';return alertUI()}
+ if(!ls.get('alert',false)){bg='off';return alertUI()}
+ const has='Notification' in window&&'PushManager' in window&&'serviceWorker' in navigator;
+ if(S.mode!=='online'||INAPP||(IOS&&!HOME)||!has||Notification.permission!=='granted'){
+  bg=S.mode!=='online'?'local':INAPP?'inapp':IOS&&!HOME?'home':!has?'none':'denied';return alertUI()}
+ bg='busy';alertUI();
+ try{
+  const reg=swReg||await Promise.race([navigator.serviceWorker.ready,sleep(5000).then(()=>{throw new Error('sw')})]);
+  const {key}=await callPush();let sub=await reg.pushManager.getSubscription();
+  const ak=sub?.options?.applicationServerKey,same=!ak||btoa(String.fromCharCode(...new Uint8Array(ak))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')===key;
+  if(sub&&!same){await sub.unsubscribe();sub=null}
+  sub??=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))});
+  const j=sub.toJSON();await rpc('bento_push_save',{p_token:token(),p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});
+  bg='on';if(ls.get('watch',false))rpc('bento_watch',{p_token:token(),p_on:true}).catch(()=>{});
+ }catch(e){console.error('[推播]',e);bg='setup'}
+ alertUI();wake();
+}
+const BG={
+ on:['提醒已開啟，手機鎖定或關閉網頁也會通知你。','請確認手機沒有開啟勿擾模式，也允許瀏覽器通知。按下測試後立刻鎖定螢幕，就能確認收不收得到。'],
+ busy:['正在開啟背景通知。',''],
+ local:['已開啟網頁提示與音效。','單機測試不會送出背景通知。部署並連接 Supabase 後，手機鎖定時也能收到。'],
+ home:['已開啟網頁提示與音效，但背景通知還沒開啟。','iPhone 請用 Safari 按「分享」→「加入主畫面」，再從主畫面打開、重新報到並開啟提醒。'],
+ inapp:['已開啟網頁提示與音效，但背景通知還沒開啟。','你正在 LINE 或其他 App 內建的瀏覽器裡。請改用 Chrome（Android）或 Safari（iPhone）開啟這個網址。'],
+ none:['已開啟網頁提示與音效。','這個瀏覽器不支援背景通知，等待時請保持網頁開啟。'],
+ denied:['已開啟網頁提示與音效，但通知沒有被允許。','請到瀏覽器的網站設定允許通知，再重新開啟提醒。在那之前，等待時請保持網頁開啟。'],
+ setup:['已開啟網頁提示與音效，但背景通知連線失敗。','等待時請保持網頁開啟，或關閉提醒後再試一次。管理者請確認 bento-push 函式已部署。'],
+ off:['輪到你時，用手機通知、網頁提示和音效提醒你。','開啟時請選擇「允許」通知。']};
+function alertUI(){
+ [$('aText').textContent,$('aLimit').textContent]=BG[bg];$('aLimit').hidden=!BG[bg][1];
+ $('bAlert').textContent=ls.get('alert',false)?'關閉提醒':'開啟提醒';$('bAlert').disabled=bg==='busy';$('bTest').hidden=$('lWatch').hidden=bg!=='on';$('iWatch').checked=ls.get('watch',false);
+ const h=S.mode==='online'&&(INAPP?BG.inapp[1]:IOS&&!HOME?'iPhone 想在鎖定螢幕時收到通知，請先用 Safari「加入主畫面」，再從主畫面打開報到。':'');
+ $('jHint').hidden=!h;$('jHint').textContent=h||'';
+}
+async function enableAlert(){audio();ls.set('alert',true);try{if('Notification' in window&&Notification.permission==='default')await Notification.requestPermission()}catch{}beep();await subscribe();wake();if(bg!=='on'&&bg!=='local')toast(BG[bg][0])}
+async function disableAlert(){ls.set('alert',false);bg='off';alertUI();wake();
+ try{const s=await swReg?.pushManager?.getSubscription();await s?.unsubscribe();if(S.mode==='online')await rpc('bento_push_off',{p_token:token()})}catch{}}
+$('bAlert').onclick=()=>ls.get('alert',false)?disableAlert():enableAlert();
+$('iWatch').onchange=async()=>{const on=$('iWatch').checked;$('iWatch').disabled=true;
+ try{await rpc('bento_watch',{p_token:token(),p_on:on});ls.set('watch',on);toast(on?'已開啟：微波爐停下來沒人處理時會通知你':'已關閉閒置提醒')}
+ catch(e){$('iWatch').checked=!on;toast(ERR[e.code==='network'?'network':e.code]||ERR.network)}finally{$('iWatch').disabled=false}};
+$('bTest').onclick=async()=>{$('bTest').disabled=true;try{await rpc('bento_push_test',{p_token:token()});await callPush({test:true});toast('請現在鎖定螢幕，約 10 秒後會收到通知')}catch(e){toast(ERR[e.code]||'測試通知送不出去，請稍後再試')}setTimeout(()=>$('bTest').disabled=false,12000)};
+addEventListener('pointerdown',()=>{if(ls.get('alert',false))audio()},{once:true});
+
+/* ───────────── 模式與測試工具 ───────────── */
+async function setMode(m){S.mode=m;ls.set('mode',m);S.entries=[];S.loaded=false;S.ok=true;S.offset=0;S.locked=false;firstDraw=true;shown=null;swapping=false;seen=++seq;await refresh();subscribe()}
+$('bLocal').onclick=async()=>{await setMode('local');toast('單機測試已啟用，加入幾位測試者試試看')};
+$('bExit').onclick=()=>setMode(configured()?'online':null);
+$('bMode').onclick=()=>setMode(S.mode==='local'?'online':'local');
+const CAST=[['Yirou','超商餐盒'],['Zoey','便當盒',5],['以柔','碗'],['Amy','超商餐盒'],['Kevin','便當盒'],['小安','碗',5],['Joyce','便當盒'],['阿哲','超商餐盒',5],['Lina','碗'],['建宏','便當盒']];
+async function cast(n){await act(async()=>{for(let i=0;i<n;i++){const live=S.mode==='local'?Local.rows().filter(e=>['waiting','cooking'].includes(e.status)).map(e=>e.name):[];
+ let p=CAST.find(c=>!live.includes(c[0])&&!Local.rows().some(e=>e.name===c[0]))||CAST.find(c=>!live.includes(c[0]));
+ if(!p){let k=1;while(live.includes('測試'+k))k++;p=['測試'+k,'超商餐盒']}
+ await Local.join({id:uuid(),name:p[0],source:p[1],minutes:p[2]||3})}})}
+$('bAdd4').onclick=()=>cast(4);$('bAdd1').onclick=()=>cast(1);
+const shift=s=>cur()?act(()=>Local.run(r=>{const c=r.find(e=>e.status==='cooking');c.started=Date.now()-(mins(c)*60-s)*1000})):toast('先開始微波，才有倒數可以快轉');
+$('bFast').onclick=()=>shift(5);$('bLate').onclick=()=>shift(-GRACE);
+$('bClear').onclick=async()=>{const [r]=await ask({title:'清空測試資料？',html:'<p>隊伍和完成區都會清除，從 1 號重新開始。</p>',ok:'清空'});if(r==='ok'){ls.set('local.v1',[]);ls.set('told.local',[]);await refresh()}};
+
+/* ───────────── 啟動 ───────────── */
+addEventListener('storage',e=>{if(e.key==='bento-relay.local.v1'&&S.mode==='local')refresh()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();else wake()});
+addEventListener('online',()=>refresh());
+setInterval(tick,200);
+let beat=0;setInterval(()=>{beat++;if(S.mode==='online'&&!S.locked&&!badKey(CONFIG.SUPABASE_KEY)&&(!S.rt||!S.ok||beat%4===0))refresh();else if(S.mode==='local'&&S.entries.some(e=>e.day!==today()))refresh()},5000);
+if('serviceWorker' in navigator&&isSecureContext&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(r=>{swReg=r}).catch(()=>{});
+alertUI();
+let m=ls.get('mode',null);
+if(m!=='local')m=configured()?'online':null;
+if(m==='online'&&badKey(CONFIG.SUPABASE_KEY)){S.mode='online';S.ok=false;draw();$('wtext').textContent='設定錯誤：你填入的是私密金鑰。請改用 publishable（或 anon）金鑰，並立即到 Supabase 更換外洩的金鑰。'}
+else{S.mode=m;refresh().then(subscribe)}
+}
+</script>
+</body>
+</html>
